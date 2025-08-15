@@ -1,0 +1,26 @@
+        price = (dynamicRatio * _amount * length) / (SECONDS_PER_YEAR * 10000);
+    }
+
+    /**
+     * @notice Get current active cover amount
+     *         Active cover amount = sum of the nearest 3 months' covers
+     *
+     * @return covered Total active cover amount
+     */
+    function activeCovered() public view returns (uint256 covered) {
+        (uint256 currentYear, uint256 currentMonth, ) = block
+            .timestamp
+            .timestampToDate();
+
+        // Only count the latest 3 months
+        for (uint256 i; i < 3; ) {
+            covered += (coverInMonth[currentYear][currentMonth] -
+                payoutInMonth[currentYear][currentMonth]);
+
+            unchecked {
+                if (++currentMonth > 12) {
+                    ++currentYear;
+                    currentMonth = 1;
+                }
+
+                ++i;

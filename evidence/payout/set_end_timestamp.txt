@@ -1,0 +1,16 @@
+        uint256 _ratio,
+        uint256 _coverIndex,
+        address _poolAddress
+    ) external onlyPriorityPool(_poolId) {
+        Payout storage payout = payouts[_poolId][_generation];
+
+        // Store the information
+        payout.amount = _amount;
+        payout.endTiemstamp = block.timestamp + CLAIM_PERIOD;
+        payout.ratio = _ratio;
+        payout.coverIndex = _coverIndex;
+        payout.priorityPool = _poolAddress;
+
+        emit NewPayout(_poolId, _generation, _amount, _ratio);
+    }
+

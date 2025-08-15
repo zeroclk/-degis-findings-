@@ -1,0 +1,58 @@
+     *
+     * @return claimed               The actual amount transferred to the user
+     * @return newGenerationCRAmount New generation crToken minted to the user
+     */
+    function claim(
+        address _user,
+        address _crToken,
+        uint256 _poolId,
+        uint256 _generation
+    )
+        external
+        onlyPolicyCenter
+        returns (uint256 claimed, uint256 newGenerationCRAmount)
+    {
+        Payout storage payout = payouts[_poolId][_generation];
+
+        uint256 expiry = ICoverRightToken(_crToken).expiry();
+
+        // Check the crToken address and generation matched
+        bytes32 salt = keccak256(
+            abi.encodePacked(_poolId, expiry, _generation)
+        );
+        if (ICoverRightTokenFactory(crFactory).saltToAddress(salt) != _crToken)
+            revert PayoutPool__WrongCRToken();
+
+        // Get claimable amount of crToken
+        uint256 claimableBalance = ICoverRightToken(_crToken).getClaimableOf(
+            _user
+        );
+        // Only part of the crToken can be used for claim
+        uint256 claimable = (claimableBalance * payout.ratio) / SCALE;
+
+        if (claimable == 0) revert PayoutPool__NoPayout();
+
+        // Actual amount given to the user
+        claimed = (claimable * payout.coverIndex) / 10000;
+
+        // Reduce the active cover amount in priority pool
+        (, address poolAddress, , , ) = IPriorityPoolFactory(
+            priorityPoolFactory
+        ).pools(_poolId);
+        IPriorityPool(poolAddress).updateWhenClaimed(expiry, claimed);
+
+        // Burn current crToken
+        ICoverRightToken(_crToken).burn(
+            _poolId,
+            _user,
+            // burns the users' crToken balance, not the payout amount,
+            // since rest of the payout will be minted as a new generation token
+            claimableBalance
+        );
+
+        SimpleIERC20(USDC).transfer(_user, claimed);
+
+        // Amount of new generation cr token to be minted
+        newGenerationCRAmount = claimableBalance - claimable;
+    }
+}
